@@ -1,15 +1,15 @@
-# XFA Scripts, Pagination & Picture Formats Reference
+# XFA 脚本、分页与格式化参考手册
 
-Verified FormCalc and JavaScript recipes from 31 production SAP/Toyo XDP templates.
+从 31 个 SAP / 东洋生产模板提取并验证过的 FormCalc 与 JavaScript 常用配方。
 
-> **Critical Rule:** In XFA, `<script>` with **no `contentType`** runs **FormCalc** (`eq`, `ne`, `if(...) then ... endif`, `$.rawValue`). `<script contentType="application/x-javascript">` runs **JavaScript** (`===`, `!==`, `if (...) { ... }`, `this.rawValue`). Never mix syntax and `contentType`.
+> **重要铁律：** 在 XFA 中，**不写 `contentType`** 的 `<script>` 默认是 **FormCalc**（使用 `eq`、`ne`、`if(...) then ... endif`、`$.rawValue`）；写明 `contentType="application/x-javascript"` 的 `<script>` 才是 **JavaScript**（使用 `===`、`!==`、`if (...) { ... }`、`this.rawValue`）。严禁混用语法与类型声明。
 
 ---
 
-## 1. Pagination & Page Breaks
+## 1. 分页与强制换页
 
-### A. One Group per Page (No Blank Last Page)
-Place inside the repeating outer page subform (`PAGE1` / `page1` / `bodymain`):
+### A. 按分组换页（防止末尾多出空白页）
+放在外层循环页面 Subform（`PAGE1` / `page1` / `bodymain`）中：
 ```xml
 <occur max="-1"/>
 <bind match="dataRef" ref="$.PrintData[*]"/>
@@ -18,53 +18,53 @@ Place inside the repeating outer page subform (`PAGE1` / `page1` / `bodymain`):
 </breakAfter>
 ```
 
-### B. Fixed N Rows per Page (`breakAfter` with Header/Footer Repeat)
-Used in `REP03` (16 rows), `REP06` (21 rows), `REP13` (29 rows), `REP14` (16 rows).
-Replace `16` and the SOM path to match your repeating row:
+### B. 固定每页 N 行换页（`breakAfter` 自动带出表头/表尾）
+参考：`REP03`（16 行）、`REP06`（21 行）、`REP13`（29 行）、`REP14`（16 行）。
+按实际行路径和每页行数替换 `16` 与 SOM 路径：
 ```xml
 <breakAfter startNew="1" targetType="pageArea" leader="hhead" trailer="footer">
    <script>(Mod(form1.PAGE1.table.iitem.instanceIndex + 1, 16) eq 0) &amp; (form1.PAGE1.table.iitem.instanceIndex + 1 ne form1.PAGE1.table.iitem.instanceManager.count)</script>
 </breakAfter>
 ```
-- The second clause (`ne instanceManager.count`) prevents a blank extra page when row count is an exact multiple of `N`.
-- Remember to XML-escape `&` as `&amp;`, `<` as `&lt;`, `>` as `&gt;` inside `<script>`.
+- 后半段 `ne instanceManager.count` 必不可少，否则当总行数恰好是 `N` 的整数倍时会多打一张空白页。
+- 注意在 XML 的 `<script>` 内必须将 `&`、`&lt;`、`&gt;` 转义为 `&amp;`、`&lt;`、`&gt;`。
 
-### C. Fixed N Rows OR Group Flag Break (`breakBefore`)
-Used in `RE001`/`RE002` (break when `dno == 1` OR every 12 rows, skipping index 0):
+### C. 固定每页 N 行或按标记字段换页（`breakBefore`）
+参考：`RE001` / `RE002`（`dno == 1` 或每满 12 行换页，跳过第 0 行）：
 ```xml
 <breakBefore startNew="1" targetType="pageArea" leader="hd" trailer="ft">
    <script>((form1.page1.table.im.iitem.Table3.HeaderRow.dno.rawValue eq 1) | (Mod(form1.page1.table.im.instanceIndex, 12) eq 0)) &amp; (form1.page1.table.im.instanceIndex ne 0)</script>
 </breakBefore>
 ```
 
-### D. Repeat Header Automatically on Natural Overflow
-Inside the outer `table`:
+### D. 自然溢出跨页时自动重复表头
+放在外层 `table` 内：
 ```xml
 <overflow leader="hhead"/>
 ```
-Requires the leader row subform to have matching `name="hhead"` (and `<assist role="TH"/>`).
+要求表头行 Subform 具有同名 `name="hhead"`（并配置 `<assist role="TH"/>`）。
 
 ---
 
-## 2. Date, Time & Page Numbers (`event__layout_ready`)
+## 2. 当前日期、时间与页码（`event__layout_ready`）
 
-**Current Date (`YYYY/MM/DD` or `YYYY-MM-DD`, FormCalc):**
+**当前日期（`YYYY/MM/DD` 或 `YYYY-MM-DD`，FormCalc）：**
 ```xml
 <event activity="ready" ref="$layout" name="event__layout_ready">
    <script>$.rawValue = Num2Date(Date(), "YYYY/MM/DD")</script>
 </event>
 ```
 
-**Current Date + Time with JST Timezone Offset (+9h = `32400000` ms, FormCalc):**
-Used when SAP ADS server runs in UTC (`REP03`, `REP04`):
+**当前日期 + 时间（含日本时区 UTC+9 偏移 `+32400000` 毫秒，FormCalc）：**
+当 SAP BTP / ADS 服务器运行在 UTC 时区时使用（见 `REP03`、`REP04`）：
 ```xml
 <event activity="ready" ref="$layout" name="event__layout_ready">
    <script>$.rawValue = Concat(Num2Date(Date(), "YYYY/MM/DD"), " ", Num2Time(Time() + 32400000, "HH:MM:SS"))</script>
 </event>
 ```
-*(Use `+ 28800000` for CST UTC+8; omit offset if server is already in local time.)*
+*（北京时间 UTC+8 改为 `+ 28800000`；若服务器已是本地时区则不加偏移。）*
 
-**Current Page / Total Pages (JavaScript):**
+**当前页码 / 总页数（JavaScript）：**
 ```xml
 <event activity="ready" ref="$layout" name="event__layout_ready">
    <script contentType="application/x-javascript">this.rawValue = xfa.layout.page(this);</script>
@@ -75,13 +75,13 @@ Used when SAP ADS server runs in UTC (`REP03`, `REP04`):
    <script contentType="application/x-javascript">this.rawValue = xfa.layout.pageCount();</script>
 </event>
 ```
-*(Use `xfa.layout.sheet(this) + 1` and `xfa.layout.sheetCount()` when counting physical sheets as in `TMM_RE010`.)*
+*（如需按物理纸张页数统计，可改用 `xfa.layout.sheet(this) + 1` 与 `xfa.layout.sheetCount()`，参考 `TMM_RE010`。）*
 
 ---
 
-## 3. Current Group Row Count (Scoped to Enclosing Table)
+## 3. 统计当前分组行数（作用域限定在当前表格）
 
-Counts only the `iitem` rows belonging to the current `PAGE1` group (safe across multi-group paginated PDFs):
+仅统计当前 `PAGE1` 分组内所属 `table` 的 `iitem` 行数，多分组分页时互不干扰（参考 `TAM_MM007`）：
 ```xml
 <event activity="ready" ref="$layout" name="event__layout_ready">
    <script contentType="application/x-javascript">var node = this.parent;
@@ -95,9 +95,9 @@ this.rawValue = "計　" + cnt;</script>
 
 ---
 
-## 4. Sync Master Page Fields from Body Content (`pageContent`)
+## 4. 母版页字段从正文动态回填（`pageContent`）
 
-Master Page fields cannot directly bind to per-page repeating body rows. Read the field rendered on the current page via `xfa.layout.pageContent(...)` (`REP03`, `REP04`, `REP06`, `RE001`, `RE007`):
+母版页（`<pageArea>`）中的字段无法直接绑定到跨页循环的正文字段，可通过 `xfa.layout.pageContent(...)` 读取当前页已渲染的字段值回填（参考 `REP03`、`REP04`、`REP06`、`RE001`、`RE007`）：
 
 ```xml
 <event activity="ready" ref="$layout" name="event__layout_ready">
@@ -114,9 +114,9 @@ for (var i = 0; i &lt; oFields.length; ++i) {
 
 ---
 
-## 5. Dynamic Barcode Density (`code128` `dataLength`)
+## 5. 一维码动态密度调节（`code128` `dataLength`）
 
-Prevents long alphanumeric codes from clipping or overflowing barcode bounds (`REP01_UPN`, `REP08_TH`, `REP11_UWMS_RES`):
+防止较长的物料号/单号撑出条码框或导致扫码失败（参考 `REP01_UPN`、`REP08_TH`、`REP11_UWMS_RES`）：
 
 ```xml
 <event activity="initialize" name="event__initialize">
@@ -137,27 +137,27 @@ endif</script>
 
 ---
 
-## 6. Formatting, Shrink-to-Fit & Conditional Visibility (`initialize`)
+## 6. 文本格式化、超长缩字号与条件显隐（`initialize`）
 
-- **Auto-shrink font for long strings (`REP14`):**
+- **超长文本自动缩小字号（`REP14`）：**
   ```javascript
   if (this.rawValue !== null && this.rawValue.length >= 30) {
      this.font.size = "6pt";
   }
   ```
-- **Conditional label prefix (`REP08_TH`, `REP09`):**
+- **非空时拼接标签前缀（`REP08_TH`、`REP09`）：**
   ```javascript
   if (!this.isNull) {
      this.rawValue = "Customer:" + this.rawValue;
   }
   ```
-- **Conditional visibility / subform switching (`RE007`, `REP08_TH`):**
+- **条件隐藏或切换子表单（`RE007`、`REP08_TH`）：**
   ```javascript
   if (bpno.rawValue === null) {
      this.presence = "hidden";
   }
   ```
-- **OK/NG → `√`/`×` symbols (FormCalc, `REP13`/`REP14`):**
+- **判定结果 `OK` / `NG` 转为 `√` / `×`（FormCalc，`REP13` / `REP14`）：**
   ```formcalc
   if ($.rawValue eq "OK") then
      $.rawValue = "√"
@@ -165,7 +165,7 @@ endif</script>
      $.rawValue = "×"
   endif
   ```
-- **Null fallback to empty string or zero (FormCalc, `RE001`):**
+- **空值兜底为空字符串或 `0`（FormCalc，`RE001`）：**
   ```formcalc
   if ($.isNull) then
      $.rawValue = ""
@@ -174,16 +174,16 @@ endif</script>
 
 ---
 
-## 7. Standard `<format><picture>` Patterns
+## 7. 常用 `<format><picture>` 显示格式
 
 ```xml
-<!-- Numeric with thousands separator and up to 3 decimals -->
+<!-- 千分位数字，最多保留 3 位小数 -->
 <format><picture>num{z,zzz,zzz,zz9.zzz}</picture></format>
 
-<!-- Integer/decimal without separator -->
+<!-- 无千分位数字 -->
 <format><picture>num{zzzz9.zzz}</picture></format>
 
-<!-- Dates -->
+<!-- 日期格式 -->
 <format><picture>date{YYYY/MM/DD}</picture></format>
 <format><picture>date{YYYY-MM-DD}</picture></format>
 <format><picture>date{YYYYMMDD}</picture></format>
